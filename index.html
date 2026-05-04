@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#01696f" />
+  <title>Radfreunde Neustetten</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <style>
+    :root{--bg:#f7f6f2;--surface:#fff;--surface2:#fbfbf9;--text:#26231b;--muted:#7d7b75;--primary:#01696f;--primary2:#d9e9e7;--danger:#a13544;--border:#dad7d0;--shadow:0 8px 24px rgba(0,0,0,.08);font-family:system-ui,sans-serif}
+    *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--text)} button,input{font:inherit} button{cursor:pointer;border:0}
+    .app{max-width:1100px;margin:0 auto;padding:16px} .top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
+    .brand h1{margin:0;font-size:1.8rem}.theme{width:44px;height:44px;border-radius:999px;background:var(--surface);color:var(--text);box-shadow:var(--shadow);border:1px solid var(--border)}
+    .card{background:var(--surface);border:1px solid var(--border);border-radius:18px;box-shadow:var(--shadow);padding:16px;margin-bottom:14px}
+    .row{display:grid;grid-template-columns:1.2fr 1fr auto;gap:12px;align-items:end} .field{display:grid;gap:8px} label{font-weight:700;font-size:.95rem}
+    input{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--border);background:var(--surface2);color:var(--text);padding:0 14px}
+    .btn{min-height:46px;padding:0 16px;border-radius:12px;font-weight:700}.primary{background:var(--primary);color:#fff}.secondary{background:transparent;color:var(--text);border:1px solid var(--border)} .danger{background:transparent;color:var(--danger);border:1px solid var(--danger)}
+    .section-title{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 10px} .muted{color:var(--muted);font-size:.95rem}
+    .chips{display:flex;flex-wrap:wrap;gap:10px}.chip{padding:12px 16px;border-radius:999px;background:var(--surface2);border:2px solid transparent;font-weight:700}.chip.active{background:var(--primary2);border-color:var(--primary);color:var(--primary)}
+    .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}.stat{padding:14px;border-radius:14px;background:var(--surface2)} .stat strong{display:block;font-size:1.8rem;line-height:1}.stat span{color:var(--muted);font-size:.92rem}
+    .list{display:grid;gap:10px}.ride{padding:14px;border-radius:16px;background:var(--surface2);border:1px solid var(--border)} .ride-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.ride-top h3{margin:0;font-size:1.05rem}.ride-top small{color:var(--muted)} .pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.pill{padding:8px 10px;border-radius:999px;background:var(--surface);border:1px solid var(--border);font-size:.9rem}
+    .member-row{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end}.tiny{font-size:.9rem;color:var(--muted)} .empty{padding:22px;border-radius:16px;border:1px dashed var(--border);text-align:center;color:var(--muted)}
+    .hidden{display:none !important}
+    @media (max-width:800px){.row,.stats,.member-row{grid-template-columns:1fr}.top{align-items:flex-start;flex-direction:column}}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="top">
+      <div class="brand"><h1>Radfreunde Neustetten</h1></div>
+      <button class="theme" id="themeBtn">◐</button>
+    </div>
+
+    <div class="card hidden" id="adminPanel">
+      <div class="row">
+        <div class="field"><label for="rideDate">Datum der Ausfahrt</label><input id="rideDate" type="date" /></div>
+        <div class="field"><label>Teilnehmer auswählen</label><div class="chips" id="memberChips"></div></div>
+        <button class="btn primary" id="saveRideBtn">Tour abschließen</button>
+      </div>
+      <p class="tiny">Die ausgewählten Teilnehmer werden gespeichert. Falsche Einträge kannst du später noch bearbeiten.</p>
+    </div>
+
+    <div class="stats" id="statsRow">
+      <div class="stat"><strong id="countRides">-</strong><span>Touren gesamt</span></div>
+      <div class="stat"><strong id="avgRiders">-</strong><span>Ø Teilnehmer</span></div>
+    </div>
+
+    <div class="card hidden" id="topCard">
+      <div class="section-title"><strong>Top 10</strong></div>
+      <div class="list" id="top10Wrap"></div>
+    </div>
+
+    <div class="card" id="ridesCard">
+      <div class="section-title"><strong>Touren</strong></div>
+      <div class="list" id="ridesWrap"></div>
+    </div>
+
+    <div class="card hidden" id="memberPanel">
+      <div class="section-title"><strong>Teilnehmer verwalten</strong><span class="muted">Nur im Admin</span></div>
+      <div class="member-row">
+        <div class="field"><label for="memberName">Teilnehmer hinzufügen</label><input id="memberName" type="text" placeholder="Name eingeben" /></div>
+        <button class="btn secondary" id="addMemberBtn">Hinzufügen</button>
+      </div>
+      <div style="height:12px"></div>
+      <div class="member-row">
+        <div class="field"><label for="deleteMember">Teilnehmer löschen</label><input id="deleteMember" type="text" placeholder="Name eingeben" /></div>
+        <button class="btn danger" id="deleteMemberBtn">Löschen</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DB_NAME='radfreunde-db', STORE='state', KEY='main';
+    const state={members:[], rides:[], selected:new Set()}; let db;
+    const $=id=>document.getElementById(id);
+    const isAdmin=new URLSearchParams(location.search).get('admin')==='radfreunde2026';
+    const adminPanel=$('adminPanel'), memberPanel=$('memberPanel'), topCard=$('topCard');
+    const rideDate=$('rideDate'), memberChips=$('memberChips'), ridesWrap=$('ridesWrap'), top10Wrap=$('top10Wrap');
+    const countRides=$('countRides'), avgRiders=$('avgRiders');
+    const memberName=$('memberName'), deleteMember=$('deleteMember');
+    const addMemberBtn=$('addMemberBtn'), deleteMemberBtn=$('deleteMemberBtn'), saveRideBtn=$('saveRideBtn'), themeBtn=$('themeBtn');
+    function esc(s){return String(s).replace(/[&<>\"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[m]))}
+    function fmt(d){return d?new Date(d+'T12:00:00').toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'}):'-'}
+    function loadTheme(){document.documentElement.style.setProperty('--bg', localStorage.getItem('theme')==='dark' ? '#171614' : '#f7f6f2')}
+    function toggleTheme(){const dark=getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()==='#171614'; localStorage.setItem('theme', dark?'light':'dark'); location.reload()}
+    themeBtn.onclick=toggleTheme;
+    function openDb(){return new Promise((res,rej)=>{const r=indexedDB.open(DB_NAME,1); r.onupgradeneeded=e=>e.target.result.createObjectStore(STORE); r.onsuccess=()=>{db=r.result;res()}; r.onerror=()=>rej(r.error)})}
+    function persist(){db.transaction(STORE,'readwrite').objectStore(STORE).put({members:state.members,rides:state.rides},KEY)}
+    function hydrate(){return new Promise((res,rej)=>{const r=db.transaction(STORE,'readonly').objectStore(STORE).get(KEY); r.onsuccess=()=>{const d=r.result||{}; state.members=d.members||[]; state.rides=d.rides||[]; res()}; r.onerror=()=>rej(r.error)})}
+    function addMember(name){const n=name.trim(); if(!n||state.members.some(x=>x.toLowerCase()===n.toLowerCase())) return; state.members.push(n); state.members.sort((a,b)=>a.localeCompare(b,'de')); persist(); render()}
+    function removeMember(name){const n=name.trim(); if(!n) return; state.members=state.members.filter(m=>m!==n); state.rides=state.rides.map(r=>({...r,participants:r.participants.filter(p=>p!==n)})); state.selected.delete(n); persist(); render()}
+    function toggleMember(name){state.selected.has(name)?state.selected.delete(name):state.selected.add(name); renderMembers()}
+    function saveRide(){const participants=[...state.selected]; if(!rideDate.value||!participants.length){alert('Bitte Datum und mindestens einen Teilnehmer wählen.'); return} state.rides.unshift({date:rideDate.value, participants, id:Date.now()}); state.selected.clear(); persist(); render()}
+    function editRide(i){const r=state.rides[i]; const d=prompt('Datum ändern (YYYY-MM-DD):',r.date); if(!d) return; const p=prompt('Teilnehmer mit | getrennt eingeben:',r.participants.join('|')); if(p===null) return; r.date=d; r.participants=p.split('|').map(x=>x.trim()).filter(Boolean); r.participants.forEach(x=>{if(!state.members.includes(x)) state.members.push(x)}); state.members.sort((a,b)=>a.localeCompare(b,'de')); persist(); render()}
+    function renderMembers(){if(!isAdmin){memberChips.innerHTML=''; return} memberChips.innerHTML=state.members.length?state.members.map(n=>`<button class="chip ${state.selected.has(n)?'active':''}" data-name="${esc(n)}">${esc(n)}</button>`).join(''):'<div class="empty">Noch keine Teilnehmer angelegt.</div>'; memberChips.querySelectorAll('[data-name]').forEach(b=>b.onclick=()=>toggleMember(b.dataset.name))}
+    function renderRides(){if(!state.rides.length){ridesWrap.innerHTML='<div class="empty">Noch keine Tour gespeichert.</div>'; return} ridesWrap.innerHTML=state.rides.map((r,i)=>`<div class="ride"><div class="ride-top"><div><h3>${fmt(r.date)}</h3><small>${r.participants.length} Teilnehmer</small></div>${isAdmin?`<button class="btn secondary" data-edit="${i}">Bearbeiten</button>`:''}</div><div class="pills">${r.participants.map(p=>`<span class="pill">${esc(p)}</span>`).join('')}</div></div>`).join(''); ridesWrap.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>editRide(Number(b.dataset.edit)))}
+    function renderStats(){countRides.textContent=state.rides.length; avgRiders.textContent=state.rides.length?(state.rides.reduce((s,r)=>s+r.participants.length,0)/state.rides.length).toFixed(1):'-'; top10Wrap.innerHTML=state.members.map(n=>[n,state.rides.filter(r=>r.participants.includes(n)).length]).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'de')).slice(0,10).map(([n,c],i)=>`<div class="ride"><div class="ride-top"><div><h3>${i+1}. ${esc(n)}</h3></div><small>${c} Touren</small></div></div>`).join('')||'<div class="empty">Noch keine Rangliste vorhanden.</div>'}
+    function render(){adminPanel.classList.toggle('hidden',!isAdmin); memberPanel.classList.toggle('hidden',!isAdmin); topCard.classList.toggle('hidden',isAdmin); renderMembers(); renderRides(); renderStats()}
+    saveRideBtn.onclick=saveRide; addMemberBtn.onclick=()=>{addMember(memberName.value); memberName.value=''; memberName.focus()}; deleteMemberBtn.onclick=()=>{removeMember(deleteMember.value); deleteMember.value=''; deleteMember.focus()}; memberName?.addEventListener('keydown',e=>e.key==='Enter'&&addMemberBtn.click()); deleteMember?.addEventListener('keydown',e=>e.key==='Enter'&&deleteMemberBtn.click());
+    (async()=>{loadTheme(); await openDb(); await hydrate(); render()})()
+  </script>
+</body>
+</html>
